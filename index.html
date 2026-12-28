@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>AI SCIENTIST LAB 日本語版</title>
+<meta name="description" content="AI研究者を育て、世界一の研究所をつくる3D経営シミュレーション。日本語版。ブラウザですぐ遊べます。">
+<meta property="og:title" content="AI SCIENTIST LAB 日本語版">
+<meta property="og:description" content="AI研究者を育て、世界一の研究所をつくる3D経営シミュレーション。日本語版。ブラウザですぐ遊べます。">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ja_JP">
+<meta name="claude:search" content="日本語の育成・経営シミュレーションゲーム。AI研究者を訓練してチームを組ませ、研究テーマを選び、論文・特許・公開で成果を活かしながら、3Dの研究所を世界的な施設へ育てる。明るい建築模型のような研究所をロボットの研究者が歩き回り、桜から雪まで季節が巡り、研究中の作業が一つずつ成功や失敗をする。大発見では光の立体が夜空に現れる。AI同士は相棒や好敵手になって日記を書き、系譜図では違う分野の成果を掛け合わせて新しい学問をひらく。AI research lab tycoon, idle and management sim, Three.js 3D browser game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body class="title">
+<div id="boot"><p>研究所の明かりをつけています</p></div>
+<canvas id="view" aria-label="3D研究所"></canvas>
+<div id="tags"></div>
+<header id="top">
+  <div class="nm"><b id="h-name"></b><span id="h-date"></span></div>
+  <button data-a="open" data-v="biz" class="m"><small>資金</small><b id="h-money"></b><em id="h-net"></em></button>
+  <div class="m"><small>計算資源</small><b id="h-cp"></b><span class="bar"><i id="h-cpb"></i></span></div>
+  <button data-a="open" data-v="biz" class="m"><small>評判</small><b id="h-rep"></b><em id="h-rank"></em></button>
+  <button data-a="open" data-v="train" class="m s"><small>AI</small><b id="h-ais"></b></button>
+  <button data-a="open" data-v="out" class="m s"><small>成果</small><b id="h-out"></b></button>
+  <div id="speed" role="group" aria-label="時間の速さ">
+    <button data-a="speed" data-v="0" aria-label="一時停止"><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12"/></svg></button>
+    <button data-a="speed" data-v="1" aria-label="通常速度"><svg viewBox="0 0 24 24"><path d="M9 6l7 6-7 6z"/></svg></button>
+    <button data-a="speed" data-v="2" aria-label="高速"><svg viewBox="0 0 24 24"><path d="M5 6l7 6-7 6zM13 6l7 6-7 6z"/></svg></button>
+    <button data-a="speed" data-v="3" aria-label="超高速"><svg viewBox="0 0 24 24"><path d="M2 6l6 6-6 6zM9 6l6 6-6 6zM16 6l6 6-6 6z"/></svg></button>
+  </div>
+  <claude-share></claude-share>
+  <button class="gear" data-a="open" data-v="set" aria-label="設定"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5"/></svg></button>
+</header>
+<aside id="left" aria-label="AI研究者"></aside>
+<aside id="right" aria-label="研究プロジェクト"></aside>
+<div id="hint"></div>
+<div id="cam" role="group" aria-label="カメラ">
+  <button data-a="home" aria-label="全体を見る"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button data-a="fp" aria-label="歩いて見学する"><svg viewBox="0 0 24 24"><path d="M13 4a1.300 1.300 0 1 0 0 .1M12 8l-1 5 3 3 1 5M11 13l-3 7M12 8l4 3M12 8l-3.500 3"/></svg></button>
+  <button data-a="tour" id="tourbtn" aria-label="作業を順に追いかける" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 8h11v9H3zM14 11l6-3v9l-6-3M6 5h5"/></svg></button>
+  <button data-a="tags" id="tagbtn" aria-label="名札の表示" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 6h16v9h-6l-2 3-2-3H4zM8 10.500h8"/></svg></button>
+</div>
+<div id="stick" aria-label="移動スティック"><i></i></div>
+<nav id="nav" aria-label="メニュー">
+  <button data-a="open" data-v="research"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.500 9.200A1.900 1.900 0 0 0 6.200 21h11.600a1.900 1.900 0 0 0 1.700-2.800L14 9V3M7.500 15h9"/></svg>研究</button>
+  <button data-a="open" data-v="train"><svg viewBox="0 0 24 24"><path d="M6 8h12v10H6zM12 8V4M9.500 12v2M14.500 12v2M3.500 11.500v3M20.500 11.500v3"/></svg>育成</button>
+  <button data-a="open" data-v="fac"><svg viewBox="0 0 24 24"><path d="M4 21V9l6-4v16M10 21V11l10-3v13M3 21h18M14 13h2.500M14 17h2.500"/></svg>設備</button>
+  <button data-a="open" data-v="out"><svg viewBox="0 0 24 24"><path d="M12 3l2.600 5.500 6 .8-4.400 4.200 1.100 6L12 16.600l-5.300 2.900 1.100-6L3.400 9.300l6-.8z"/></svg>成果</button>
+  <button data-a="open" data-v="biz"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/></svg>経営</button>
+  <button data-a="auto" data-v="game" aria-label="完全おまかせで眺める"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9M10 8.500v7l5.500-3.500zM18 3v6M15 6h6"/></svg>おまかせ</button>
+</nav>
+<div id="sheet" role="dialog" tabindex="-1" aria-label="メニュー"></div>
+<div id="saver" aria-label="おまかせ観賞モード"></div>
+<div id="stage" role="dialog" aria-live="polite"></div>
+<div id="fade" aria-hidden="true"></div>
+<div id="title"></div>
+<div id="banner" aria-live="polite"></div>
+<div id="toasts" aria-live="polite"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
