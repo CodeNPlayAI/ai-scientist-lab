@@ -141,7 +141,7 @@ function stack() { const a = $('#left').offsetHeight, b = $('#right').offsetHeig
 new ResizeObserver(() => { const h = stack(); if (world && !ui.title && !ui.saver && innerWidth < 1000 && !(world.follow && ui.sheet)) world.inset = [70, 0, 80 + h, 0]; }).observe($('#left'));
 new ResizeObserver(() => { const h = stack(); if (world && !ui.title && !ui.saver && innerWidth < 1000 && !(world.follow && ui.sheet)) world.inset = [70, 0, 80 + h, 0]; }).observe($('#right'));
 function layout() { if (!world) return; const w = innerWidth, wide = w >= 1000 && !ui.title; world.inset = ui.saver ? [0, 0, 0, 0] : ui.title ? [0, 0, w > 800 ? 0 : innerHeight * .1, 0] : wide ? [60, 270, 76, 250] : [70, 0, 80 + stack(), 0]; if (world.follow && ui.sheet && w >= 1000) world.inset = [0, 0, 0, 0]; world.resize(); }
-new ResizeObserver(layout).observe($('#view')); addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); last = now(); });
+new ResizeObserver(layout).observe($('#view')); addEventListener('pagehide', save); document.addEventListener('fullscreenchange', () => document.body.classList.toggle('fs', !!document.fullscreenElement)); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); last = now(); });
 
 // ---- 研究者のひとこと(providers の dialogue / speak で差し替えられる) ----
 function bubble(r, text) { const av = world.av.get(r.id); if (!av) return; document.querySelectorAll('.sayb').forEach(e => e.remove()); const e = document.createElement('p'); e.className = 'sayb'; e.textContent = String(text).slice(0, 80); av.el.append(e); setTimeout(() => e.remove(), 4200); providers.ask('speak', { text, researcher: r }, () => null); }
