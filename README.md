@@ -47,7 +47,8 @@ ASL.providers.setProvider('speak', ({ text, researcher }) => { /* 音声合成 *
 
 ## おまかせ観賞モード
 
-- `js/core/director.js`: AI所長。研究、育成、投資、できごとや発表の判断をすべて行う(DOM非依存)
+- `js/core/director.js`: 研究所長AI。研究、育成、投資、できごとや発表の判断をすべて行う(DOM非依存)
 - `js/ui/saver.js`: 観賞中の時計と操作欄、画面の自動消灯の抑止
 - `js/world/world.js` の `saverStep`: 観賞用のカメラ
 - 長期運転の検証: `node test/director.mjs 年数 回数`
+- 見学用の研究所: `js/demo.js`(`node test/make-demo.mjs` で作り直せる)

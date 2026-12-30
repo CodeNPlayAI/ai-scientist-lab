@@ -7,7 +7,7 @@ import { World } from './world/world.js';
 import * as A from './audio.js';
 import { $, esc, ic, face, yen, date } from './ui/dom.js';
 import { hud, toast, banner, reset } from './ui/hud.js';
-import { sheet, V, bestTeam } from './ui/sheets.js';
+import { sheet, guide, V, bestTeam } from './ui/sheets.js';
 import { bondTalk } from './core/bonds.js';
 import * as Stage from './ui/stage.js';
 import * as Media from './ui/media.js';
@@ -16,7 +16,7 @@ import * as Saver from './ui/saver.js';
 
 let g = null, world = null, ui = { speed: 1, sheet: null, busy: false, title: true, sure: null, saver: false, slot: 'auto', touch: 0 }, acc = 0, saved = true, dl = null, lastSave = 0, last = 0;
 const RATE = [0, 1, 2.8, 8], now = () => performance.now();
-const menuStop = () => ui.sheet && ui.sheet !== 'proj' && g.s.settings.pauseMenu; // 「研究の様子」は見ている間も時間が進む
+const menuStop = () => ui.modal || ui.sheet && ui.sheet !== 'proj' && g.s.settings.pauseMenu; // 「研究の様子」は見ている間も時間が進む
 const paused = () => ui.title || ui.busy || ui.speed === 0 || menuStop();
 
 // ---- 起動 ----
@@ -25,13 +25,16 @@ function boot(hot) {
   ui.aq = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1 ? 'mid' : 'high'; world = new World($('#view'), $('#tags'), demo(), ui.aq); Stage.init(world); world.icon = k => ic(k === 'walk' ? 'walk' : k, 15); world.cb.pick = i => { if (!ui.title) { act.open('train:' + i); } }; world.cb.tour = setTour; world.cb.room = k => { if (ui.title || ui.sheet) return; k === 'main' ? act.open('research') : (V.facK = k, act.open('fac')); };
   world.home(true); layout(); if (hot?.s) { try { attach(new Game(Save.decode(JSON.stringify({ app: 'ai-scientist-lab', state: hot.s })))); ui.slot = hot.slot || 'auto'; begin(); if (hot.saver) saverOn(); } catch (e) { console.warn(e); } } if (ui.title) title(); $('#boot').remove(); last = now(); requestAnimationFrame(loop);
 }
+/** 目的と遊び方の窓。タイトルでも、遊んでいる途中でも開ける */
+function modal(h) { const e = $('#modal'); e.innerHTML = h ? `<div class="mb" role="dialog" aria-modal="true" aria-label="目的と遊び方" tabindex="-1">${h}</div>` : ''; e.classList.toggle('on', !!h); ui.modal = !!h; if (h) e.firstChild.focus({ preventScroll: true }); }
 function title() {
-  ui.title = true; document.body.classList.add('title'); const p = Save.peek('auto'); $('#title').innerHTML = `<div class="tt"><h1>AI SCIENTIST LAB</h1><span class="jp">日本語版</span><p>AI研究者を育て、世界一の研究所をつくる</p><div class="tb">${p ? `<button class="pri" data-a="resume"><b>続きから</b><small>${esc(p.name)}、${date(Math.floor(p.day / 7))}、評判${p.rep}</small></button>` : ''}<button class="${p ? '' : 'pri'}" data-a="fresh"><b>はじめから</b></button><button data-a="autoMenu"><b>おまかせで眺める</b></button></div></div>`;
+  ui.title = true; document.body.classList.add('title'); const p = Save.peek('auto'), b = (a, n, c = '') => `<button class="${c}" data-a="${a}">${n}</button>`;
+  $('#title').innerHTML = `<div class="tt top"><h1>AI SCIENTIST LAB</h1><span class="jp">日本語版</span><p>AI研究者を育て、チームを組み、発見を世に送り出す。<br>小さな研究室から、世界一の研究所へ</p><div class="tb">${p ? b('resume', '続きから', 'pri') : ''}${b('fresh', '自分で研究所をひらく', p ? '' : 'pri')}${b('autoMenu', '研究所長AIに任せて眺める')}${b('demo', '育った研究所を見学する')}${b('help', '目的と遊び方')}</div></div>`;
 }
 const act = {
   autoMenu() {
-    const a = Save.peek('auto'), v = Save.peek('view'), b = (k, n, d, c = '') => `<button data-a="auto" data-v="${k}" class="${c}"><b>${n}</b><small>${d}</small></button>`, of = p => `${esc(p.name)}、${date(Math.floor(p.day / 7))}、評判${p.rep}`;
-    $('#title').innerHTML = `<div class="tt nw am"><h2>おまかせで眺める</h2><p>AI所長が、研究も育成も経営もすべて引き受けます。スクリーンセーバーのように、つけたままにできます。いつでも画面に触れて、自分の操作に戻せます。</p><div class="ab">${a ? b('now', 'いまの研究所を任せる', of(a), 'pri') : ''}${v ? b('view', '観賞用の研究所の続き', of(v), a ? '' : 'pri') : ''}${b('new', v ? '観賞用の研究所を作り直す' : '観賞用に、最初から始める', a ? '遊んでいる研究所のデータには影響しません' : '小さな研究室から、自動で育っていきます', a || v ? '' : 'pri')}</div><div class="tb"><button data-a="toTitle">戻る</button></div></div>`;
+    const a = Save.peek('auto'), v = Save.peek('view'); if (!a && !v) return act.auto('new'); const b = (k, n, d, c = '') => `<button data-a="auto" data-v="${k}" class="${c}"><b>${n}</b><small>${d}</small></button>`, of = p => `${esc(p.name)}、${date(Math.floor(p.day / 7))}、評判${p.rep}`;
+    $('#title').innerHTML = `<div class="tt nw am"><h2>研究所長AIに任せて眺める</h2><p>研究所長AIが、研究も育成も経営もすべて引き受けます。スクリーンセーバーのように、つけたままにできます。いつでも画面に触れて、自分の操作に戻せます。</p><div class="ab">${a ? b('now', 'いまの研究所を任せる', of(a), 'pri') : ''}${v ? b('view', '観賞用の研究所の続き', of(v), a ? '' : 'pri') : ''}${b('new', v ? '観賞用の研究所を作り直す' : '観賞用に、最初から始める', a ? '遊んでいる研究所のデータには影響しません' : '小さな研究室から、自動で育っていきます', a || v ? '' : 'pri')}</div><div class="tb"><button data-a="toTitle">戻る</button></div></div>`;
   },
   auto(v) {
     if (v === 'game') { if (!g || ui.saver) return; act.close(); if (ui.slot === 'auto') { save(); Save.put('pre', g.s); } return saverOn(); }
@@ -39,7 +42,7 @@ const act = {
     else { const k = v === 'view' ? 'view' : 'auto', s = Save.load(k); if (!s) return act.autoMenu(); ui.slot = k; attach(new Game(s)); if (k === 'auto') Save.put('pre', g.s); }
     begin(); save(); saverOn();
   },
-  autoOff() { saverOff(); toast('<b>操作を引き継ぎました</b>ここから先は、所長のあなたが決められます', 'good'); }, autoSpeed(v) { ui.speed = +v; Saver.bar(svOpt()); Saver.show(); }, autoSound() { ui.sound = !ui.sound; svVol(); Saver.bar(svOpt()); Saver.show(); },
+  autoOff() { saverOff(); if (ui.slot === 'visit') return toast('<b>見学中の研究所です</b>自由にさわれます。変更は保存されません', 'good'); toast('<b>操作を引き継ぎました</b>ここから先は、所長のあなたが決められます', 'good'); }, autoSpeed(v) { ui.speed = +v; Saver.bar(svOpt()); Saver.show(); }, autoSound() { ui.sound = !ui.sound; svVol(); Saver.bar(svOpt()); Saver.show(); },
   async autoFull() { try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); } catch {} Saver.bar(svOpt()); }, idle(v) { g.s.settings.idle = +v; A.sfx('tap'); save(); draw(); },
   loadPre() { const s = Save.load('pre'); if (s) { ui.slot = 'auto'; attach(new Game(s)); act.close(); save(); toast('<b>おまかせの前に戻しました</b>' + esc(s.name)); } },
   noop() {}, resume() { const s = Save.load('auto'); if (!s) return act.fresh(); ui.slot = 'auto'; attach(new Game(s)); begin(); },
@@ -75,7 +78,8 @@ cancel(v) { if (ui.sure !== +v) { ui.sure = V.stop = +v; setTimeout(() => { ui.s
   gfx(v) { g.s.settings.gfx = v; gfx(); draw(); }, saveTo(v) { msg(Save.put(v, g.s) ? `スロット${v}に保存しました` : '保存できませんでした。書き出しを使ってください'); }, loadFrom(v) { const s = Save.load(v); if (s) { ui.slot = 'auto'; attach(new Game(s)); act.close(); toast('<b>読み込みました</b>' + esc(s.name)); } },
   async export() { const t = Save.encode(g.s), n = `ai-scientist-lab_${g.week}w.json`; if (dl) { try { await dl.save({ filename: n, data: t }); return msg('書き出しました'); } catch { return msg('書き出しは中止されました。文字列のコピーも使えます'); } } if (window.claude) return msg('この画面ではファイルを保存できません。文字列をコピーしてください'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5e3); msg('書き出しました'); },
   async copy() { const t = Save.encode(g.s); try { await navigator.clipboard.writeText(t); msg('コピーしました'); } catch { const p = $('#paste'); p.value = t; p.select(); msg('下の欄に表示しました。選択してコピーしてください'); } },
-  paste() { imp($('#paste').value); }, help() { act.open('help'); }, home() { setTour(false); world.setMode('orbit'); world.home(); view(); }, fp() { setTour(false); world.setMode(world.mode === 'fp' ? 'orbit' : 'fp'); view(); A.sfx('open'); },
+  paste() { imp($('#paste').value); }, help() { modal(guide(g)); A.sfx('open'); }, modalx() { modal(''); A.sfx('close'); },
+  async demo() { if (ui.wait) return; ui.wait = 1; try { const { default: d } = await import('./demo.js'); const G = new Game(Save.decode(JSON.stringify({ app: 'ai-scientist-lab', state: d }))); G.s.settings = { ...G.s.settings, ...(Save.load('auto')?.settings || {}), idle: 0 }; ui.slot = 'visit'; attach(G); begin(); saverOn(); Saver.tell(`${G.s.name}を見学しています`); } catch (e) { console.warn(e); toast('<b>見学用のデータを読み込めませんでした</b>通信の状態を確かめて、もう一度お試しください'); } ui.wait = 0; }, home() { setTour(false); world.setMode('orbit'); world.home(); view(); }, fp() { setTour(false); world.setMode(world.mode === 'fp' ? 'orbit' : 'fp'); view(); A.sfx('open'); },
   tags() { world.hideTags = !world.hideTags; $('#tagbtn').setAttribute('aria-pressed', String(!world.hideTags)); },
 };
 function setTour(on) { world.tour = on; if (!on) world.follow = null; $('#tourbtn').setAttribute('aria-pressed', String(on)); }
@@ -94,7 +98,7 @@ function attach(n) {
     .on('levelup', () => A.sfx('level')).on('ach', a => { A.sfx('ach'); toast(`<b>実績:${a.n}</b>${a.d}`, 'gold'); }).on('money', ({ c }) => { if (c > 150 && !ui.busy) A.sfx('coin'); }).on('upgraded', ({ r }) => { if (!ui.busy) banner(`${esc(r.name)} 第${r.ver}世代`, 'モデル更新が完了しました', TYPES[r.type].c); A.sfx('big'); }).on('grandOpen', t => { A.sfx('ach'); banner(t.title, `世紀の難問(${FIELDS[t.f].n})に挑めます`, '#e0a100'); });
 }
 function begin() { ui.title = false; ui.touch = now(); ui.speed = 1; document.body.classList.remove('title'); $('#title').innerHTML = ''; layout(); world.home(true); hud(g, ui); }
-// ---- おまかせ観賞モード: AI所長(core/director.js)が進め、場面も自動で送る ----
+// ---- おまかせ観賞モード: 研究所長AI(core/director.js)が進め、場面も自動で送る ----
 const svOpt = () => ({ speed: ui.speed, sound: ui.sound }), svVol = () => A.setVol(ui.sound ? g.s.settings : { bgm: 0, sfx: 0 });
 function saverOn() { ui.saver = true; ui.sv = { wk: g.week, scene: now() }; ui.sheet = null; ui.speed = 2; view(); setTour(false); if (world.mode !== 'orbit') { world.setMode('orbit'); view(); } world.saver = true; world.tourT = 5; world.home(); svVol(); Saver.open(svOpt()); Stage.setAuto({ event: (k, p) => Director.event(g, k, p), use: o => Director.use(g, o) }); layout(); Director.weekly(g); }
 function saverOff() { if (!ui.saver) return; ui.saver = false; ui.touch = now(); ui.speed = 1; world.saver = false; world.follow = null; Stage.setAuto(null); Saver.close(); A.setVol(g.s.settings); if (!ui.busy) world.home(); layout(); hud(g, ui); save(); }
@@ -102,7 +106,7 @@ function saverTick() { Director.daily(g); if (g.week === ui.sv.wk) return; ui.sv
   if (w.k === 'expand') { world.home(); world.tourT = 12; banner(RANKS[g.s.rank].n, '研究所が生まれ変わりました', '#e0a100'); A.sfx('ach'); } if (w.k === 'build') { world.focusRoom(w.f); world.tourT = 11; banner(FAC[w.f].n, `Lv${g.s.fac[w.f]}になりました`); A.sfx('build'); } if (w.k === 'retire') Saver.tell(`${w.n}が殿堂入りしました`); }
 /** 大きな出来事は必ず見せ、ほかは間隔をあけて見せる。残りは一言だけ流す */
 function saverNext() { for (let n = 0; n < 8 && !ui.busy && g.s.decisions.length; n++) { const d = g.s.decisions[0], o = d.t === 'result' && g.s.outputs.find(x => x.id === d.oid); if ((o && o.grade >= 4) || d.t === 'birth' || now() - ui.sv.scene > 45e3) { next(true, d); return; } Saver.tell(Director.settle(g, d)); } }
-function save() { if (!g) return; lastSave = now(); saved = Save.put(ui.slot, g.s); }
+function save() { if (!g || ui.slot === 'visit') return; lastSave = now(); saved = Save.put(ui.slot, g.s); }
 const slots = () => ({ ok: saved, pre: Save.peek('pre'), slots: { 1: Save.peek(1), 2: Save.peek(2), 3: Save.peek(3) } });
 function draw(top) { if (!ui.sheet) return; if (ui.sheet === 'proj' && !g.s.projects.some(p => p.id === V.pid)) return act.close(); const e = $('#sheet'), y = e.scrollTop, k = ui.sheet, fid = document.activeElement?.closest?.('#sheet [data-a],#sheet [data-c]'), key = fid && `[data-${fid.dataset.a ? 'a' : 'c'}="${fid.dataset.a || fid.dataset.c}"]${fid.dataset.v ? `[data-v="${fid.dataset.v}"]` : ''}${fid.dataset.k ? `[data-k="${fid.dataset.k}"]` : ''}`, sy = [...e.querySelectorAll('.who,.tbox')].map(x => x.scrollLeft), pv = $('#paste')?.value; e.innerHTML = sheet(k, g, k === 'set' ? slots() : null); e.className = 'on s-' + k; document.body.classList.add('open'); e.scrollTop = top ? 0 : y; e.querySelectorAll('.who,.tbox').forEach((x, i) => { x.scrollLeft = top && x.className === 'tbox' ? 1e6 : sy[i] || 0; }); if (pv && $('#paste')) $('#paste').value = pv; document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === k)); if (top) e.focus({ preventScroll: true }); else if (key) e.querySelector(key)?.focus({ preventScroll: true }); }
 
@@ -128,7 +132,8 @@ document.addEventListener('input', e => { if (e.target.dataset?.c === 'vol' && g
 document.addEventListener('focusin', e => { ui.typing = /textarea|text|range/.test(e.target.type || ''); }); document.addEventListener('focusout', () => { ui.typing = false; });
 const KM = { KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', ArrowLeft: 'a', KeyD: 'd', ArrowRight: 'd' };
 for (const k of ['pointerdown', 'pointermove', 'keydown', 'wheel']) document.addEventListener(k, e => { ui.touch = now(); if (ui.saver && (k !== 'pointermove' || Math.hypot(e.movementX, e.movementY) > 3)) Saver.show(); }, { capture: true, passive: true });
-addEventListener('keydown', e => { if (ui.saver) { if (e.code === 'Escape') act.autoOff(); return; } if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.nd')) { e.preventDefault(); act.pickNode(e.target.dataset.v); return; } if (/input|textarea/i.test(e.target.tagName) || ui.title || !g || e.metaKey || e.ctrlKey || e.altKey) return; if (world.mode === 'fp' && KM[e.code]) { world.keys[KM[e.code]] = true; e.preventDefault(); return; } if (e.code === 'Escape') { ui.sheet ? act.close() : world.mode === 'fp' && act.fp(); } if (ui.busy) return; if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); ui.speed = ui.speed ? 0 : ui.ls || 1; if (ui.speed) ui.ls = ui.speed; } if (/^Digit[1-3]$/.test(e.code)) act.speed(e.code[5]); });
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') act.modalx(); });
+addEventListener('keydown', e => { if (ui.modal) { if (e.code === 'Escape') act.modalx(); return; } if (ui.saver) { if (e.code === 'Escape') act.autoOff(); return; } if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.nd')) { e.preventDefault(); act.pickNode(e.target.dataset.v); return; } if (/input|textarea/i.test(e.target.tagName) || ui.title || !g || e.metaKey || e.ctrlKey || e.altKey) return; if (world.mode === 'fp' && KM[e.code]) { world.keys[KM[e.code]] = true; e.preventDefault(); return; } if (e.code === 'Escape') { ui.sheet ? act.close() : world.mode === 'fp' && act.fp(); } if (ui.busy) return; if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); ui.speed = ui.speed ? 0 : ui.ls || 1; if (ui.speed) ui.ls = ui.speed; } if (/^Digit[1-3]$/.test(e.code)) act.speed(e.code[5]); });
 addEventListener('keyup', e => { if (KM[e.code]) world.keys[KM[e.code]] = false; }); addEventListener('blur', () => { if (world) world.keys = {}; });
 { const s = $('#stick'); let id = null; const mv = e => { const b = s.getBoundingClientRect(); let x = (e.clientX - b.left) / b.width * 2 - 1, y = (e.clientY - b.top) / b.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } world.fp.mv = [x, -y]; s.firstElementChild.style.transform = `translate(${x * 34}px,${y * 34}px)`; }, up = () => { id = null; world.fp.mv = [0, 0]; s.firstElementChild.style.transform = ''; }; s.addEventListener('pointerdown', e => { id = e.pointerId; s.setPointerCapture(id); mv(e); }); s.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); }); s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up); }
 /** 縦向きでは、AI一覧の高さに合わせて研究一覧をその上に積む */

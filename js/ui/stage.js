@@ -11,7 +11,7 @@ function show(html, cls = '') { const s = el(); s.className = 'on ' + cls; s.inn
 async function scene(f) { const b = $('#fade'); b.className = 'on'; await wait(calm ? 0 : 260); document.body.classList.add('scn'); el().className = ''; el().innerHTML = ''; f(); th.shift = innerHeight > innerWidth ? .24 : .16; await wait(calm ? 0 : 120); b.className = ''; }
 export function hide(stay) { el().className = ''; el().innerHTML = ''; if (!stay) { document.body.classList.remove('scn'); th?.end(); } }
 let auto = null, pend = null, timer = 0;
-/** おまかせ観賞中は、読める時間を置いてから、AI所長が選ぶ */
+/** おまかせ観賞中は、読める時間を置いてから、研究所長AIが選ぶ */
 export function setAuto(a) { auto = a; clearTimeout(timer); if (a && pend) arm(); }
 function arm() { clearTimeout(timer); if (!pend || pend.v === false) return; const P = pend, txt = el().innerText.length; timer = setTimeout(() => { if (pend !== P) return; const v = typeof P.v === 'function' ? P.v() : null, b = v != null && el().querySelector(`[data-r="${v}"]`) || el().querySelector('.pri[data-r]') || el().querySelector('[data-r]'); if (!b) return; b.classList.add('sel'); b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); timer = setTimeout(() => pend === P && P.go(b.dataset.r), 1100); }, Math.min(10000, 3200 + txt * 38)); }
 const choose = v => new Promise(r => { const go = x => { if (pend !== P) return; pend = null; clearTimeout(timer); el().onclick = null; r(x); }, P = pend = { v, go }; el().onclick = e => { const b = e.target.closest('[data-r]'); if (b && !b.disabled) go(b.dataset.r); }; if (auto) arm(); });

@@ -1,4 +1,4 @@
-// AI所長。所長の仕事(研究の選択、育成、投資、判断)をすべて引き受ける。DOMにも3Dにも依存しない。
+// 研究所長AI。所長の仕事(研究の選択、育成、投資、判断)をすべて引き受ける。DOMにも3Dにも依存しない。
 import { FK, FACK, GRADES, TK, SK, RANKS } from './data.js';
 import { PROJ_EVENTS, LAB_EVENTS } from './events.js';
 import { xkey } from './lineage.js';
@@ -58,7 +58,7 @@ export function weekly(g) {
     const miss = ['exper', 'theory', 'data', 'tech', 'creat', 'critic'].filter(t => !s.rs.some(r => r.type === t)), n = t => s.rs.filter(r => r.type === t).length; let ty = miss[0] || TK.slice().sort((a, b) => n(a) - n(b) || R() - .5)[0]; if (first) ty = { exper: 'theory', creat: 'critic' }[s.rs[0].type] || 'exper'; if (g.develop(ty, i, T ? T.id : null)) s.dev.byDir = 1; break;
   }
   const ord = FACK.filter(k => !g.canBuild(k) && (!first || (k === 'gpu' && !s.fac.gpu && (s.rs.length > 1 || s.dev)))).sort((a, b) => g.facCost(a) - g.facCost(b))[0]; if (ord && !show && s.money > g.facCost(ord) * (first ? 1.1 : 1.4) + (first ? 0 : res) && g.build(ord)) show = { k: 'build', f: ord };
-  // 世代交代。引退させるのは、AI所長のもとで生まれた子だけ。所長(プレイヤー)が迎えたAIには触れない
+  // 世代交代。引退させるのは、研究所長AIのもとで生まれた子だけ。所長(プレイヤー)が迎えたAIには触れない
   if (!s.dev && s.rs.length >= RANKS[s.rank].cap && s.rank >= 4 && R() < .035) { const o = s.rs.filter(r => r.byDir && !r.job && g.week - r.born > 260).sort((a, b) => a.born - b.born)[0]; if (o && g.retire(o)) show = { k: 'retire', n: o.name }; }
   return show;
 }
