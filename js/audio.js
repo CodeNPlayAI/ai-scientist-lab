@@ -1,23 +1,43 @@
 // 効果音とBGM。すべてその場で合成するオリジナル音(音源ファイルは使わない)
 let ac, master, bgmG, sfxG, rev, timer, vol = { bgm: .5, sfx: .7 }, step = 0, nextT = 0, duck = 1;
 const hz = m => 440 * 2 ** ((m - 69) / 12);
-export function unlock() {
-  if (ac) { if (ac.state === 'suspended' && !document.hidden) ac.resume(); return; }
-  try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-  master = ac.createDynamicsCompressor(); master.connect(ac.destination);
-  bgmG = ac.createGain(); sfxG = ac.createGain(); bgmG.connect(master); sfxG.connect(master);
-  rev = ac.createConvolver(); const n = ac.sampleRate * 2.6, b = ac.createBuffer(2, n, ac.sampleRate);
-  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.2; } rev.buffer = b;
-  const rg = ac.createGain(); rg.gain.value = .5; rev.connect(rg); rg.connect(master); setVol(vol); nextT = ac.currentTime + .3; timer = setInterval(sched, 200);
+// iPadとiPhoneのSafariへの対応:
+//  1. 合成音は「環境音」扱いで、消音モードだと鳴らない → 種類を「再生」にし、無音の<audio>も流して音楽と同じ扱いにする
+//  2. ほかのアプリや画面ロックのあと「interrupted」で止まる → 触れるたびに確かめて再開する
+//  3. 「running」のまま無音で固まる → 時計が進んでいなければ作り直す
+let quiet = null, clock = null;
+function mediaChannel() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+  if (!(/iP(ad|hone|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))) return;
+  if (!quiet) { const n = 8000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); }; w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+    quiet = document.createElement('audio'); quiet.loop = true; quiet.disableRemotePlayback = true; quiet.setAttribute('playsinline', ''); quiet.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); }
+  if (quiet.paused) quiet.play().catch(() => {});
 }
-export function setVol(v) { vol = { ...vol, ...v }; if (!ac) return; bgmG.gain.setTargetAtTime(vol.bgm * .34 * duck, ac.currentTime, .4); sfxG.gain.setTargetAtTime(vol.sfx * .8, ac.currentTime, .05); }
+function build() {
+  clearInterval(timer); try { ac?.close?.().catch?.(() => {}); } catch {} ac = null;
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+  master = ac.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 6; master.connect(ac.destination);
+  bgmG = ac.createGain(); sfxG = ac.createGain(); bgmG.connect(master); sfxG.connect(master);
+  rev = ac.createConvolver(); const n = ac.sampleRate * 2.6 | 0, b = ac.createBuffer(2, n, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.2; } rev.buffer = b;
+  const rg = ac.createGain(); rg.gain.value = .5; rev.connect(rg); rg.connect(master); setVol(vol); nextT = ac.currentTime + .3; timer = setInterval(sched, 200); clock = null;
+}
+/** 指やマウスの操作の中から呼ぶ。止まっていれば再開し、固まっていれば作り直す */
+export function unlock() {
+  if (document.hidden) return; mediaChannel(); const now = performance.now(); if (!ac || ac.state === 'closed') build(); if (!ac) return;
+  if (ac.state === 'running') { if (clock && now - clock[0] > 600 && ac.currentTime - clock[1] < .02) build(); else if (!clock || now - clock[0] > 600) clock = [now, ac.currentTime]; }
+  if (ac.state !== 'running') { const A = ac; if (A.wait && now - A.wait > 1500) { build(); } else A.wait ||= now; ac.resume().then(() => { ac.wait = 0; }).catch(() => {}); }
+}
+/** 設定の「音を確かめる」。はっきりした音を鳴らし、いまの状態を文章で返す */
+export async function check() { unlock(); await new Promise(r => setTimeout(r, 350)); if (!ac) return 'このブラウザでは音を使えません'; if (ac.state !== 'running') return `音が止められています(${ac.state})。もう一度押してみてください`; const t = ac.currentTime + .05, a = ac.currentTime; [69, 74, 78, 81].forEach((m, i) => tone(m, t + i * .22, .5, { type: 'triangle', g: .5, to: master, wet: 0 })); await new Promise(r => setTimeout(r, 1200)); return ac.currentTime - a > .5 ? '4つの音を鳴らしました。聞こえなければ、端末の音量と出力先(イヤホンなど)を確かめてください' : '音の再生が固まっています。もう一度押すと作り直します'; }
+export function setVol(v) { vol = { ...vol, ...v }; if (!ac) return; bgmG.gain.setTargetAtTime(vol.bgm * .8 * duck, ac.currentTime, .4); sfxG.gain.setTargetAtTime(vol.sfx * 1.5, ac.currentTime, .05); }
 export const setDuck = d => { duck = d; setVol({}); };
-document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { quiet?.pause(); ac?.suspend?.().catch(() => {}); } else if (ac) { clock = null; ac.resume().catch(() => {}); } });
 
 function tone(m, t, len, { type = 'sine', g = .2, a = .01, to = sfxG, wet = .4, cut, bend = 0, det = 0 } = {}) {
   const o = ac.createOscillator(), e = ac.createGain(); o.type = type; o.frequency.setValueAtTime(hz(m), t); o.detune.value = det; if (bend) o.frequency.exponentialRampToValueAtTime(hz(m + bend), t + len);
   e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + a); e.gain.exponentialRampToValueAtTime(.0005, t + len);
-  let x = o; if (cut) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; o.connect(f); x = f; } x.connect(e); e.connect(to); if (wet && vol[to === bgmG ? 'bgm' : 'sfx'] > 0) { const w = ac.createGain(); w.gain.value = wet * (to === bgmG ? vol.bgm * .34 * duck : vol.sfx * .8); e.connect(w); w.connect(rev); }
+  let x = o; if (cut) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; o.connect(f); x = f; } x.connect(e); e.connect(to); if (wet && vol[to === bgmG ? 'bgm' : 'sfx'] > 0) { const w = ac.createGain(); w.gain.value = wet * (to === bgmG ? vol.bgm * .8 * duck : vol.sfx * 1.5); e.connect(w); w.connect(rev); }
   o.start(t); o.stop(t + len + .05);
 }
 function bell(m, t, g = .16, to = sfxG) { tone(m, t, 1.8, { g, to, wet: .6 }); tone(m + 12, t, .9, { g: g * .35, to }); tone(m + 19.02, t, .5, { g: g * .2, to }); }
@@ -35,7 +55,7 @@ function sched() {
     step++; nextT += b; }
 }
 const S = {
-  tap: t => tone(84, t, .07, { g: .06, wet: 0 }), open: t => { tone(74, t, .15, { g: .06 }); tone(81, t + .05, .2, { g: .05 }); }, back: t => tone(69, t, .12, { g: .05, wet: 0 }),
+  tap: t => tone(84, t, .07, { g: .06, wet: 0 }), open: t => { tone(74, t, .15, { g: .06 }); tone(81, t + .05, .2, { g: .05 }); }, close: t => tone(69, t, .12, { g: .05, wet: 0 }), back: t => tone(69, t, .12, { g: .05, wet: 0 }),
   start: t => { [62, 69, 74].forEach((m, i) => tone(m, t + i * .07, .4, { type: 'triangle', g: .12 })); noise(t, .5, 400, 3000, .05); },
   deny: t => { tone(52, t, .16, { type: 'triangle', g: .14, wet: 0 }); tone(49, t + .09, .2, { type: 'triangle', g: .14, wet: 0 }); },
   coin: t => { bell(86, t, .06); bell(90, t + .06, .06); }, build: t => { noise(t, .5, 200, 90, .4); [50, 57, 62, 66].forEach((m, i) => tone(m, t + .25 + i * .06, .9, { type: 'triangle', g: .1 })); },

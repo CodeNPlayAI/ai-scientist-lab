@@ -14,7 +14,7 @@ import * as Media from './ui/media.js';
 import * as Director from './core/director.js';
 import * as Saver from './ui/saver.js';
 
-let g = null, world = null, ui = { speed: 1, sheet: null, busy: false, title: true, sure: null, saver: false, slot: 'auto', touch: 0 }, acc = 0, saved = true, dl = null, lastSave = 0, last = 0;
+let g = null, world = null, ui = { speed: 1, sheet: null, busy: false, title: true, sure: null, saver: false, slot: 'auto', touch: 0, sound: true }, acc = 0, saved = true, dl = null, lastSave = 0, last = 0;
 const RATE = [0, 1, 2.8, 8], now = () => performance.now();
 const menuStop = () => ui.modal || ui.sheet && ui.sheet !== 'proj' && g.s.settings.pauseMenu; // 「研究の様子」は見ている間も時間が進む
 const paused = () => ui.title || ui.busy || ui.speed === 0 || menuStop();
@@ -45,6 +45,7 @@ const act = {
   autoOff() { saverOff(); if (ui.slot === 'visit') return toast('<b>見学中の研究所です</b>自由にさわれます。変更は保存されません', 'good'); toast('<b>操作を引き継ぎました</b>ここから先は、所長のあなたが決められます', 'good'); }, autoSpeed(v) { ui.speed = +v; Saver.bar(svOpt()); Saver.show(); }, autoSound() { ui.sound = !ui.sound; svVol(); Saver.bar(svOpt()); Saver.show(); },
   async autoFull() { try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); } catch {} Saver.bar(svOpt()); }, idle(v) { g.s.settings.idle = +v; A.sfx('tap'); save(); draw(); },
   loadPre() { const s = Save.load('pre'); if (s) { ui.slot = 'auto'; attach(new Game(s)); act.close(); save(); toast('<b>おまかせの前に戻しました</b>' + esc(s.name)); } },
+  async sound() { const m = $('#sndmsg'); if (m) m.textContent = '鳴らしています'; const t = await A.check(), e = $('#sndmsg'); if (e) e.textContent = t; },
   noop() {}, resume() { const s = Save.load('auto'); if (!s) return act.fresh(); ui.slot = 'auto'; attach(new Game(s)); begin(); },
   fresh() { V.first ||= 'data'; const nm = $('#nm')?.value || ''; $('#title').innerHTML = `<div class="tt nw"><h2>研究所をひらく</h2><label>研究所の名前<input id="nm" maxlength="16" placeholder="あおぞら研究所" autocomplete="off"></label><p>最初のAI研究者を選んでください</p><div class="types">${TK.map(k => `<button data-a="first" data-v="${k}" class="${V.first === k ? 'on' : ''}" aria-pressed="${V.first === k}">${face({ type: k, rar: 0 }, 48)}<span><b>${TYPES[k].n}</b><small>得意:${TYPES[k].main.map(x => SN[x]).join('、')}</small></span></button>`).join('')}</div><div class="tb"><button data-a="toTitle">戻る</button><button class="pri" data-a="open1"><b>開所する</b></button></div>${Save.peek('auto') ? '<p class="mut">いまの自動保存は上書きされます。残したい場合は、続きから始めて設定でスロットに保存してください。</p>' : ''}</div>`; $('#nm').value = nm; },
   first(v) { V.first = v; act.fresh(); }, open1() { const n = ($('#nm').value.trim() || 'あおぞら研究所').replace(/[<>&"'`]/g, ''); ui.slot = 'auto'; attach(Game.create({ name: n, type: V.first })); begin(); save(); banner(esc(n), '小さな研究室から、始まります'); },
@@ -126,7 +127,7 @@ function next(all, one) {
 
 // ---- 入力 ----
 document.addEventListener('click', e => { A.unlock(); const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a]?.(b.dataset.v || '', b); });
-document.addEventListener('pointerdown', () => { ui.down = true; A.unlock(); }, { capture: true }); for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, () => { setTimeout(() => { ui.down = false; }, 60); }, { capture: true });
+document.addEventListener('pointerdown', () => { ui.down = true; }, { capture: true }); for (const k of ['touchend', 'mousedown', 'keydown']) document.addEventListener(k, () => A.unlock(), { capture: true, passive: true }); for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, () => { setTimeout(() => { ui.down = false; }, 60); }, { capture: true });
 document.addEventListener('change', e => { const c = e.target.dataset?.c; if (!c || !g) return; if (c === 'auto') { g.rs(V.rid).auto = e.target.checked; A.sfx('tap'); } if (c === 'set') { g.s.settings[e.target.dataset.k] = e.target.checked; A.sfx('tap'); save(); } if (c === 'vol') { A.sfx('train'); save(); } if (c === 'import' && e.target.files[0]) e.target.files[0].text().then(imp).catch(() => imp('')); });
 document.addEventListener('input', e => { if (e.target.dataset?.c === 'vol' && g) { g.s.settings[e.target.dataset.k] = +e.target.value; A.setVol({ [e.target.dataset.k]: +e.target.value }); } });
 document.addEventListener('focusin', e => { ui.typing = /textarea|text|range/.test(e.target.type || ''); }); document.addEventListener('focusout', () => { ui.typing = false; });
